@@ -1,0 +1,81 @@
+{
+  "name": "WhatsApp Condominium Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook/whatsapp"
+      },
+      "name": "Webhook Twilio",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const message = $input.first().json.Body;\nconst phone = $input.first().json.From;\n\nreturn {\n  message: message,\n  phone: phone,\n  timestamp: new Date().toISOString()\n};"
+      },
+      "name": "Extract Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "pythonCode": "message = $('Extract Message').first().json.message\n\ndef identify_user_type(message):\n    message_lower = message.lower()\n    if any(word in message_lower for word in ['sou morador', 'moro', 'apartamento']):\n        return 'morador'\n    elif any(word in message_lower for word in ['prestador', 'serviço', 'encanador']):\n        return 'prestador'\n    elif any(word in message_lower for word in ['vendo', 'vou vender', 'produto']):\n        return 'vendedor'\n    return None\n\nuser_type = identify_user_type(message)\nreturn {'user_type': user_type}"
+      },
+      "name": "Python Logic",
+      "type": "n8n-nodes-base.python",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "toNumber": "={{ $('Extract Message').first().json.phone }}",
+        "message": "Olá! 👋\\n\\nBem-vindo ao atendimento do condomínio!\\n\\nVocê é morador, prestador de serviço ou está aqui para oferecer algum produto?"
+      },
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [850, 300],
+      "credentials": {
+        "twilioApi": "twilio_credentials"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Twilio": {
+      "main": [
+        [
+          {
+            "node": "Extract Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message": {
+      "main": [
+        [
+          {
+            "node": "Python Logic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Python Logic": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
